@@ -347,3 +347,14 @@ input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--navy-700
     .ho-so-ten p { color: #333; }
     .avatar.lon { background: #ddd; color: #000; }
 }
+
+/* ---------- Yêu cầu chỉnh sửa gập gọn (admin/phe_duyet_chinh_sua.php) ---------- */
+.yc-gom > summary { list-style: none; cursor: pointer; user-select: none; flex-wrap: wrap; border-radius: var(--radius); }
+.yc-gom > summary::-webkit-details-marker { display: none; }
+.yc-gom > summary::before { content: ''; flex: none; width: 8px; height: 8px; margin-right: 4px; border-right: 2px solid var(--navy-700); border-bottom: 2px solid var(--navy-700); transform: rotate(-45deg); transition: transform .15s; }
+.yc-gom[open] > summary::before { transform: rotate(45deg); }
+.yc-gom > summary:hover { background: var(--navy-50); }
+.yc-gom > summary:focus-visible { outline: 2px solid var(--navy-600); outline-offset: -2px; }
+.yc-gom:not([open]) > summary { border-bottom: 0; }
+.yc-gom[open] > summary { border-radius: var(--radius) var(--radius) 0 0; }
+.yc-gom > summary .goi-y { margin: 0 0 0 auto; }

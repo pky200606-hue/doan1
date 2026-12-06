@@ -11,7 +11,7 @@ $nd  = yeu_cau_admin($conn, $goc);
 $dem = function (string $bang) use ($conn): int {
     return (int)lay_gia_tri($conn, "SELECT COUNT(*) FROM $bang"); // tên bảng cố định trong mã nguồn
 };
-$so_sv  = $dem('sinh_vien');
+$so_sv = $dem('sinh_vien WHERE da_xoa = 0');
 $so_lieu = [
     ['Sinh viên', $so_sv, 'users', 'sinh_vien.php'],
     ['Khoa', $dem('khoa'), 'building', 'khoa.php'],
@@ -23,11 +23,11 @@ $so_lieu = [
 
 // Theo trạng thái học tập (đảm bảo đủ 4 trạng thái, kể cả = 0)
 $theo_tt = array_fill_keys(TRANG_THAI_HOC_TAP, 0);
-foreach (lay_nhieu($conn, 'SELECT trang_thai_hoc_tap AS nhan, COUNT(*) AS so FROM sinh_vien GROUP BY trang_thai_hoc_tap') as $r) {
+foreach (lay_nhieu($conn, 'SELECT trang_thai_hoc_tap AS nhan, COUNT(*) AS so FROM sinh_vien WHERE da_xoa = 0 GROUP BY trang_thai_hoc_tap') as $r) {
     $theo_tt[$r['nhan']] = (int)$r['so'];
 }
 $theo_gt = ['Nam' => 0, 'Nữ' => 0];
-foreach (lay_nhieu($conn, 'SELECT gioi_tinh AS nhan, COUNT(*) AS so FROM sinh_vien GROUP BY gioi_tinh') as $r) {
+foreach (lay_nhieu($conn, 'SELECT gioi_tinh AS nhan, COUNT(*) AS so FROM sinh_vien WHERE da_xoa = 0 GROUP BY gioi_tinh') as $r) {
     $theo_gt[$r['nhan']] = (int)$r['so'];
 }
 $theo_nganh = lay_nhieu(
@@ -35,13 +35,13 @@ $theo_nganh = lay_nhieu(
     'SELECT n.ten_nganh AS nhan, COUNT(sv.ma_sinh_vien) AS so
      FROM nganh n
      LEFT JOIN lop l ON l.ma_nganh = n.ma_nganh
-     LEFT JOIN sinh_vien sv ON sv.ma_lop = l.ma_lop
+     LEFT JOIN sinh_vien sv ON sv.ma_lop = l.ma_lop AND sv.da_xoa = 0
      GROUP BY n.ma_nganh, n.ten_nganh ORDER BY so DESC, n.ten_nganh'
 );
 $theo_lop = lay_nhieu(
     $conn,
     'SELECT CONCAT(l.ma_lop, \' - \', l.ten_lop) AS nhan, COUNT(sv.ma_sinh_vien) AS so
-     FROM lop l LEFT JOIN sinh_vien sv ON sv.ma_lop = l.ma_lop
+     FROM lop l LEFT JOIN sinh_vien sv ON sv.ma_lop = l.ma_lop AND sv.da_xoa = 0
      GROUP BY l.ma_lop, l.ten_lop ORDER BY so DESC, l.ma_lop LIMIT 6'
 );
 

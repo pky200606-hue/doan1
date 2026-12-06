@@ -7,6 +7,41 @@ require_once '../includes/giao_dien.php';
 $goc = '../';
 $nd  = yeu_cau_admin($conn, $goc);
 
+/* ---------- Tự sinh mã lớp ----------
+   Quy tắc: chữ cái đầu của mỗi từ trong tên lớp (viết hoa) + 2 số cuối của năm.
+   Ví dụ: "Hệ thống thông tin 2024" -> HTTT24 */
+function tao_ma_lop($ten_lop, $khoa_hoc)
+{
+    // Đổi chữ có dấu ở đầu từ thành chữ không dấu (VD: Đ -> D, Ô -> O)
+    $nhom = ['A' => 'ÁÀẠẢÃÂẤẦẬẨẪĂẮẰẶẲẴ', 'E' => 'ÉÈẸẺẼÊẾỀỆỂỄ', 'I' => 'ÍÌỊỈĨ',
+             'O' => 'ÓÒỌỎÕÔỐỒỘỔỖƠỚỜỢỞỠ', 'U' => 'ÚÙỤỦŨƯỨỪỰỬỮ', 'Y' => 'ÝỲỴỶỸ', 'D' => 'Đ'];
+
+    $ma = '';
+    foreach (explode(' ', trim($ten_lop)) as $tu) {      // tách tên lớp thành từng từ
+        $c = mb_strtoupper(mb_substr($tu, 0, 1));         // lấy chữ cái đầu, viết hoa
+        // bỏ qua số, dấu "-" và chữ "Khóa" (chỉ lấy chữ cái)
+        if (!preg_match('/^\p{L}$/u', $c) || mb_strtolower($tu) === 'khóa') {
+            continue;
+        }
+        foreach ($nhom as $chu_goc => $cac_chu) {
+            if (mb_strpos($cac_chu, $c) !== false) {
+                $c = $chu_goc;
+            }
+        }
+        $ma .= $c;
+    }
+
+    // Năm: lấy số năm 4 chữ số trong tên lớp; nếu không có thì lấy 2 số cuối của khóa học (hoặc năm đầu)
+    if (preg_match('/\d{4}/', $ten_lop, $m)) {
+        $nam = substr($m[0], 2);
+    } elseif (preg_match('/^\d{4}/', $khoa_hoc, $m)) {
+        $nam = substr($m[0], 2);
+    } else {
+        $nam = '';
+    }
+    return $ma === '' ? '' : $ma . $nam;
+}
+
 $act    = in_array($_GET['act'] ?? 'ds', ['ds', 'them', 'sua'], true) ? ($_GET['act'] ?? 'ds') : 'ds';
 $ma_sua = trim((string)($_GET['ma'] ?? ''));
 $f      = ['ma_lop' => '', 'ten_lop' => '', 'khoa_hoc' => '', 'ma_nganh' => ''];
@@ -16,6 +51,12 @@ $loi    = [];
 $ds_nganh = [];
 foreach (lay_nhieu($conn, 'SELECT ma_nganh, ten_nganh FROM nganh ORDER BY ten_nganh') as $r) {
     $ds_nganh[$r['ma_nganh']] = $r['ma_nganh'] . ' - ' . $r['ten_nganh'];
+}
+
+// Danh sách khóa học cho combobox (2020 - 2040)
+$ds_khoa_hoc = [];
+for ($nam = 2020; $nam <= 2040; $nam++) {
+    $ds_khoa_hoc[(string)$nam] = (string)$nam;
 }
 
 $la_post = $_SERVER['REQUEST_METHOD'] === 'POST';
@@ -37,6 +78,9 @@ if ($act === 'sua') {
     if (!$la_post) {
         $f = array_intersect_key($hien_co, $f);
     }
+    if ($hien_co['khoa_hoc'] !== '' && !isset($ds_khoa_hoc[$hien_co['khoa_hoc']])) {
+        $ds_khoa_hoc = [$hien_co['khoa_hoc'] => $hien_co['khoa_hoc']] + $ds_khoa_hoc;
+    }
 }
 
 /* ---------- Xử lý XÓA ---------- */
@@ -57,30 +101,25 @@ if ($hd === 'them' || $hd === 'sua') {
     foreach ($f as $k => $_) {
         $f[$k] = trim((string)($_POST[$k] ?? ''));
     }
-    if ($hd === 'sua') {
-        $f['ma_lop'] = $ma_sua;
-    } else {
-        $f['ma_lop'] = strtoupper($f['ma_lop']);
-        if ($f['ma_lop'] === '') {
-            $loi['ma_lop'] = 'Vui lòng nhập mã lớp.';
-        } elseif (!preg_match('/^[A-Z0-9_-]{1,10}$/', $f['ma_lop'])) {
-            $loi['ma_lop'] = 'Mã lớp chỉ gồm chữ không dấu, số, gạch ngang/gạch dưới (tối đa 10 ký tự).';
-        } elseif (lay_mot($conn, 'SELECT 1 FROM lop WHERE ma_lop = ?', 's', [$f['ma_lop']])) {
-            $loi['ma_lop'] = 'Mã lớp đã tồn tại.';
-        }
-    }
+    $f['ma_lop'] = $hd === 'sua' ? $ma_sua : ''; // lớp mới: mã được tự tạo ở bên dưới
     if ($f['ten_lop'] === '') {
         $loi['ten_lop'] = 'Vui lòng nhập tên lớp.';
     } elseif (mb_strlen($f['ten_lop']) > 100) {
         $loi['ten_lop'] = 'Tên lớp tối đa 100 ký tự.';
     }
-    if ($f['khoa_hoc'] === '') {
-        $loi['khoa_hoc'] = 'Vui lòng nhập khóa học.';
-    } elseif (!preg_match('/^(\d{4})-(\d{4})$/', $f['khoa_hoc'], $m) || (int)$m[2] <= (int)$m[1]) {
-        $loi['khoa_hoc'] = 'Khóa học theo dạng "năm bắt đầu-năm kết thúc", ví dụ 2024-2029.';
+    if ($f['khoa_hoc'] === '' || !isset($ds_khoa_hoc[$f['khoa_hoc']])) {
+        $loi['khoa_hoc'] = 'Vui lòng chọn khóa học.';
     }
     if ($f['ma_nganh'] === '' || !isset($ds_nganh[$f['ma_nganh']])) {
         $loi['ma_nganh'] = 'Vui lòng chọn ngành đào tạo.';
+    }
+    if ($hd === 'them' && !isset($loi['ten_lop']) && !isset($loi['khoa_hoc'])) {
+        $f['ma_lop'] = tao_ma_lop($f['ten_lop'], $f['khoa_hoc']);
+        if ($f['ma_lop'] === '' || strlen($f['ma_lop']) > 10) {
+            $loi['ten_lop'] = 'Không tạo được mã lớp hợp lệ (tối đa 10 ký tự). Hãy rút gọn tên lớp.';
+        } elseif (lay_mot($conn, 'SELECT 1 FROM lop WHERE ma_lop = ?', 's', [$f['ma_lop']])) {
+            $loi['ten_lop'] = 'Mã lớp ' . $f['ma_lop'] . ' đã tồn tại. Hãy đổi tên lớp.';
+        }
     }
 
     if (!$loi) {
@@ -88,7 +127,7 @@ if ($hd === 'them' || $hd === 'sua') {
             if ($hd === 'them') {
                 thuc_thi($conn, 'INSERT INTO lop (ma_lop, ten_lop, khoa_hoc, ma_nganh) VALUES (?, ?, ?, ?)', 'ssss',
                     [$f['ma_lop'], $f['ten_lop'], $f['khoa_hoc'], $f['ma_nganh']]);
-                dat_thong_bao('thanh_cong', 'Đã thêm lớp "' . $f['ten_lop'] . '".');
+                dat_thong_bao('thanh_cong', 'Đã thêm lớp "' . $f['ten_lop'] . '" với mã lớp ' . $f['ma_lop'] . '.');
             } else {
                 thuc_thi($conn, 'UPDATE lop SET ten_lop = ?, khoa_hoc = ?, ma_nganh = ? WHERE ma_lop = ?', 'ssss',
                     [$f['ten_lop'], $f['khoa_hoc'], $f['ma_nganh'], $f['ma_lop']]);
@@ -123,7 +162,7 @@ if ($act === 'ds') {
     $pt   = tinh_phan_trang($tong);
     $ds   = lay_nhieu(
         $conn,
-        "SELECT l.*, n.ten_nganh, (SELECT COUNT(*) FROM sinh_vien sv WHERE sv.ma_lop = l.ma_lop) AS si_so
+        "SELECT l.*, n.ten_nganh, (SELECT COUNT(*) FROM sinh_vien sv WHERE sv.ma_lop = l.ma_lop AND sv.da_xoa = 0) AS si_so
          FROM lop l JOIN nganh n ON n.ma_nganh = l.ma_nganh
          $where ORDER BY l.khoa_hoc DESC, l.ma_lop LIMIT ? OFFSET ?",
         $kieu . 'ii',
@@ -196,9 +235,11 @@ if ($act === 'ds') {
                 <div class="thong-bao thong-bao-loi"><?= icon('alert', 19) ?><span><?= e($loi['_chung']) ?></span></div>
             <?php } ?>
             <div class="luoi-form">
-                <?= o_nhap('ma_lop', 'Mã lớp', $f['ma_lop'], $loi, ['bat_buoc' => true, 'maxlength' => 10, 'readonly' => !$la_them,
-                    'placeholder' => 'VD: HTTT2411', 'goi_y' => 'Mã lớp không thể thay đổi sau khi tạo.', 'them' => 'data-viet-hoa']) ?>
-                <?= o_nhap('khoa_hoc', 'Khóa học', $f['khoa_hoc'], $loi, ['bat_buoc' => true, 'maxlength' => 10, 'placeholder' => 'VD: 2024-2029']) ?>
+                <?= o_nhap('ma_lop', 'Mã lớp (tự động)', $f['ma_lop'], $loi, ['readonly' => true, 'maxlength' => 10,
+                    'placeholder' => 'Tự tạo khi lưu', 'goi_y' => $la_them
+                        ? ''
+                        : 'Mã lớp không thể thay đổi.']) ?>
+                <?= o_chon('khoa_hoc', 'Khóa học', $f['khoa_hoc'], $ds_khoa_hoc, $loi, ['bat_buoc' => true, 'chon_mau' => '-- Chọn khóa học --']) ?>
                 <?= o_nhap('ten_lop', 'Tên lớp', $f['ten_lop'], $loi, ['bat_buoc' => true, 'maxlength' => 100, 'placeholder' => 'VD: Hệ thống thông tin - Khóa 2024', 'cot' => 'rong-doi']) ?>
                 <?= o_chon('ma_nganh', 'Ngành đào tạo', $f['ma_nganh'], $ds_nganh, $loi, ['bat_buoc' => true, 'cot' => 'rong-doi']) ?>
             </div>

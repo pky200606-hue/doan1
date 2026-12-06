@@ -18,11 +18,11 @@ if (!$sv) {
     echo '<div class="thong-bao thong-bao-canh_bao">' . icon('alert', 19)
         . '<span>Tài khoản của bạn chưa được liên kết với hồ sơ sinh viên. Vui lòng liên hệ bộ phận quản lý để được hỗ trợ.</span></div>';
 } else {
-    dau_muc('Hồ sơ cá nhân', 'Thông tin do nhà trường lưu trữ. Bạn chỉ có quyền xem.',
-        '<button type="button" class="btn btn-vien" onclick="window.print()">' . icon('printer', 18) . ' In hồ sơ</button>');
+    dau_muc('Hồ sơ cá nhân', 'Thông tin do nhà trường lưu trữ. Mọi thay đổi cần được Admin phê duyệt.',
+        '<a href="yeu_cau_chinh_sua.php" class="btn btn-chinh">' . icon('edit', 18) . ' Gửi yêu cầu chỉnh sửa</a> <button type="button" class="btn btn-vien" onclick="window.print()">' . icon('printer', 18) . ' In hồ sơ</button>');
     echo ho_so_dau($sv);
     echo ho_so_chi_tiet($sv);
     echo '<div class="thong-bao thong-bao-thong_tin an-khi-in">' . icon('info', 19)
-        . '<span>Nếu phát hiện thông tin chưa chính xác, vui lòng liên hệ bộ phận quản lý của Khoa để được điều chỉnh.</span></div>';
+        . '<span>Nếu phát hiện thông tin chưa chính xác, hãy sử dụng chức năng Gửi yêu cầu chỉnh sửa. Thông tin chỉ thay đổi sau khi Admin phê duyệt.</span></div>';
 }
 ket_thuc_trang($goc);

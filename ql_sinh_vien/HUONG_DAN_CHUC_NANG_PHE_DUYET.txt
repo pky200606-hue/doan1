@@ -1,0 +1,31 @@
+HUONG DAN SU DUNG CHUC NANG PHE DUYET CHINH SUA
+
+1. Neu ban dang dung database ql_sinh_vien hien tai:
+   - Mo phpMyAdmin hoac MySQL Workbench.
+   - Chon database ql_sinh_vien.
+   - Mo file database/them_chuc_nang_phe_duyet.sql va chay mot lan.
+   - Khong import lai toan bo ql_sinh_vien.sql neu muon giu du lieu dang co, vi file do tao lai cac bang va du lieu mau.
+
+2. Neu tao database moi:
+   - Import file database/ql_sinh_vien.sql nhu cach cai dat ban dau. Bang yeu_cau_chinh_sua da duoc them san.
+
+3. Tai khoan SinhVien:
+   - Dang nhap, vao Ho so ca nhan.
+   - Chon Gui yeu cau chinh sua hoac muc Yeu cau chinh sua tren menu.
+   - Sua thong tin va bam Gui yeu cau cho Admin.
+   - Theo doi trang thai va ly do tu choi trong Lich su yeu cau cua toi.
+
+4. Tai khoan Admin:
+   - Dang nhap va chon Phe duyet chinh sua.
+   - So sanh thong tin hien tai voi thong tin sinh vien de nghi.
+   - Chon Chap nhan de cap nhat ho so; hoac nhap Ly do khong chap nhan va bam Khong chap nhan.
+
+5. Bao mat va quy tac:
+   - Sinh vien chi gui yeu cau cho ma sinh vien gan voi tai khoan dang dang nhap.
+   - Sinh vien khong the tu sua MSSV, lop, nganh hoac trang thai hoc tap.
+   - Ho ten, so CMND/CCCD, MSSV, lop, nganh va bo mon KHONG duoc phep chinh sua qua yeu cau.
+     Khi Admin bam Chap nhan, he thong chi cap nhat cac thong tin con lai; cac muc bi cam se bi bo qua.
+     Neu yeu cau chi chua cac muc bi cam, nut Chap nhan bi vo hieu hoa, Admin chon Khong chap nhan.
+   - Du lieu goc khong thay doi khi yeu cau dang Cho duyet.
+   - Chi Admin moi co quyen xu ly yeu cau; thao tac co kiem tra phan quyen tren may chu va CSRF.
+   - Moi sinh vien chi duoc co mot yeu cau Cho duyet tai mot thoi diem.

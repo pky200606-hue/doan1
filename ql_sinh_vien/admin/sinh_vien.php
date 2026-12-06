@@ -14,21 +14,31 @@ $do_dai_toi_da = ['ho_va_ten' => 100, 'dan_toc' => 50, 'que_quan' => 200, 'quoc_
     'noi_cap_cccd' => 100, 'noi_vao_doan' => 100, 'so_tai_khoan_ngan_hang' => 30, 'dia_chi_thuong_tru' => 200,
     'so_dien_thoai' => 15, 'email' => 100];
 
+/* ---------- Tự sinh MSSV ----------
+   Quy tắc: MSSV = mã lớp sinh hoạt + 3 chữ số thứ tự tăng dần (001, 002, ...).
+   Ví dụ: lớp HTTT24 -> HTTT24001, HTTT24002, ...
+   Tính cả sinh viên đã xóa (xóa mềm) vì MSSV của họ vẫn còn trong CSDL, tránh cấp lại số cũ.
+   Trả về null nếu lớp đã dùng hết 999 số. $khoa = true: khóa dòng (dùng trong giao dịch) để
+   hai admin thêm cùng lúc không bị trùng MSSV. */
+function mssv_ke_tiep(mysqli $conn, string $ma_lop, bool $khoa = false): ?string
+{
+    $ds = lay_nhieu($conn, 'SELECT ma_sinh_vien FROM sinh_vien WHERE ma_sinh_vien LIKE ?' . ($khoa ? ' FOR UPDATE' : ''), 's', [$ma_lop . '%']);
+    $mau = '/^' . preg_quote($ma_lop, '/') . '(\d{3})$/';
+    $lon_nhat = 0;
+    foreach ($ds as $r) {
+        if (preg_match($mau, $r['ma_sinh_vien'], $m)) {
+            $lon_nhat = max($lon_nhat, (int)$m[1]);
+        }
+    }
+    return $lon_nhat >= 999 ? null : $ma_lop . str_pad((string)($lon_nhat + 1), 3, '0', STR_PAD_LEFT);
+}
+
 /* ---------- Kiểm tra dữ liệu nhập (phía máy chủ) ---------- */
 function kiem_tra_sinh_vien(mysqli $conn, array $f, string $hd, array $ds_lop, array $do_dai_toi_da): array
 {
     $loi = [];
     $homnay = date('Y-m-d');
 
-    if ($hd === 'them') {
-        if ($f['ma_sinh_vien'] === '') {
-            $loi['ma_sinh_vien'] = 'Vui lòng nhập mã số sinh viên.';
-        } elseif (!preg_match('/^[A-Z0-9]{1,15}$/', $f['ma_sinh_vien'])) {
-            $loi['ma_sinh_vien'] = 'MSSV chỉ gồm chữ không dấu và số, tối đa 15 ký tự.';
-        } elseif (lay_mot($conn, 'SELECT 1 FROM sinh_vien WHERE ma_sinh_vien = ?', 's', [$f['ma_sinh_vien']])) {
-            $loi['ma_sinh_vien'] = 'Mã số sinh viên đã tồn tại.';
-        }
-    }
     if ($f['ho_va_ten'] === '') {
         $loi['ho_va_ten'] = 'Vui lòng nhập họ và tên.';
     }
@@ -80,6 +90,8 @@ function kiem_tra_sinh_vien(mysqli $conn, array $f, string $hd, array $ds_lop, a
     }
     if ($f['ma_lop'] === '' || !isset($ds_lop[$f['ma_lop']])) {
         $loi['ma_lop'] = 'Vui lòng chọn lớp sinh hoạt.';
+    } elseif ($hd === 'them' && mssv_ke_tiep($conn, $f['ma_lop']) === null) {
+        $loi['ma_lop'] = 'Lớp này đã đủ 999 sinh viên, không thể tạo thêm MSSV.';
     }
     foreach ($do_dai_toi_da as $k => $max) {
         if (!isset($loi[$k]) && mb_strlen($f[$k]) > $max) {
@@ -115,7 +127,7 @@ if ($hd === 'them' || $hd === 'sua') {
 
 /* ---------- Nạp dữ liệu khi sửa / xem ---------- */
 if ($act === 'sua') {
-    $hien_co = lay_mot($conn, 'SELECT * FROM sinh_vien WHERE ma_sinh_vien = ?', 's', [$ma_sua]);
+   $hien_co = lay_mot($conn, 'SELECT * FROM sinh_vien WHERE ma_sinh_vien = ? AND da_xoa = 0', 's', [$ma_sua]);
     if (!$hien_co) {
         dat_thong_bao('loi', 'Không tìm thấy sinh viên cần sửa.');
         chuyen_huong('sinh_vien.php');
@@ -137,12 +149,17 @@ if ($act === 'xem') {
 /* ---------- Xử lý XÓA ---------- */
 if ($hd === 'xoa') {
     try {
-        $n = thuc_thi($conn, 'DELETE FROM sinh_vien WHERE ma_sinh_vien = ?', 's', [(string)($_POST['ma'] ?? '')]);
+        $ma_xoa = (string)($_POST['ma'] ?? '');
+        $n = thuc_thi($conn, 'UPDATE sinh_vien SET da_xoa = 1 WHERE ma_sinh_vien = ? AND da_xoa = 0', 's', [$ma_xoa]);
+        if ($n) {
+            // khóa luôn tài khoản đăng nhập của sinh viên này
+            thuc_thi($conn, 'UPDATE tai_khoan SET trang_thai = 0 WHERE ma_sinh_vien = ?', 's', [$ma_xoa]);
+        }
         dat_thong_bao($n ? 'thanh_cong' : 'canh_bao', $n
-            ? 'Đã xóa hồ sơ sinh viên (cùng tài khoản đăng nhập liên kết, nếu có).'
+            ? 'Đã xóa sinh viên khỏi danh sách (dữ liệu vẫn được lưu trong CSDL).'
             : 'Không tìm thấy sinh viên cần xóa.');
     } catch (mysqli_sql_exception $ex) {
-        dat_thong_bao('loi', 'Không thể xóa sinh viên này do còn dữ liệu liên quan.');
+        dat_thong_bao('loi', 'Không thể xóa sinh viên này do có lỗi dữ liệu.');
     }
     chuyen_huong(lien_ket_ds());
 }
@@ -153,7 +170,7 @@ if ($hd === 'them' || $hd === 'sua') {
         $f[$k] = trim((string)($_POST[$k] ?? ''));
     }
     $tao_tk = isset($_POST['tao_tai_khoan']);
-    $f['ma_sinh_vien'] = $hd === 'sua' ? $ma_sua : strtoupper($f['ma_sinh_vien']);
+    $f['ma_sinh_vien'] = $hd === 'sua' ? $ma_sua : ''; // thêm mới: MSSV được tự sinh theo lớp, bỏ qua dữ liệu gửi lên
 
     $loi = kiem_tra_sinh_vien($conn, $f, $hd, $ds_lop, $do_dai_toi_da);
 
@@ -168,6 +185,11 @@ if ($hd === 'them' || $hd === 'sua') {
         try {
             if ($hd === 'them') {
                 $conn->begin_transaction();
+                $mssv = mssv_ke_tiep($conn, $f['ma_lop'], true);
+                if ($mssv === null) {
+                    throw new RuntimeException('Lớp này đã đủ 999 sinh viên, không thể tạo thêm MSSV.');
+                }
+                $f['ma_sinh_vien'] = $mssv;
                 thuc_thi(
                     $conn,
                     'INSERT INTO sinh_vien (ma_sinh_vien, ho_va_ten, ngay_sinh, gioi_tinh, dan_toc, que_quan, quoc_tich, so_cmnd_cccd,
@@ -211,6 +233,9 @@ if ($hd === 'them' || $hd === 'sua') {
             $loi['_chung'] = (int)$ex->getCode() === 1062
                 ? 'Dữ liệu bị trùng (MSSV, số CMND/CCCD hoặc email đã tồn tại).'
                 : 'Không thể lưu dữ liệu. Vui lòng thử lại.';
+        } catch (RuntimeException $ex) {
+            $conn->rollback();
+            $loi['_chung'] = $ex->getMessage();
         }
     }
 }
@@ -222,7 +247,7 @@ if ($act === 'ds' || $act === 'xuat') {
     $nganh = trim((string)($_GET['nganh'] ?? ''));
     $tt    = trim((string)($_GET['tt'] ?? ''));
 
-    $dk = [];
+    $dk = ['sv.da_xoa = 0'];
     $kieu = '';
     $ts = [];
     if ($q !== '') {
@@ -303,6 +328,14 @@ if ($act === 'ds' || $act === 'xuat') {
     }
 }
 
+/* ---------- MSSV dự kiến của từng lớp (hiện ngay khi admin chọn lớp ở form thêm) ---------- */
+$mssv_ke_tiep = [];
+if ($act === 'them') {
+    foreach ($ds_lop as $ma => $ten) {
+        $mssv_ke_tiep[(string)$ma] = mssv_ke_tiep($conn, (string)$ma);
+    }
+}
+
 /* ---------- Giao diện ---------- */
 bat_dau_trang('Quản lý sinh viên', $goc, 'sinh_vien', $nd);
 
@@ -359,7 +392,7 @@ if ($act === 'ds') {
                         <td class="thao-tac">
                             <a class="nut-icon xem" href="?act=xem&amp;ma=<?= urlencode($r['ma_sinh_vien']) ?>" title="Xem chi tiết" aria-label="Xem chi tiết"><?= icon('eye', 17) ?></a>
                             <a class="nut-icon sua" href="?act=sua&amp;ma=<?= urlencode($r['ma_sinh_vien']) ?>" title="Sửa" aria-label="Sửa"><?= icon('edit', 17) ?></a>
-                            <?= form_xoa($r['ma_sinh_vien'], 'Bạn có chắc chắn muốn xóa sinh viên "' . $r['ho_va_ten'] . '" (' . $r['ma_sinh_vien'] . ')? Hồ sơ và tài khoản đăng nhập của sinh viên này sẽ bị xóa vĩnh viễn.') ?>
+                            <?= form_xoa($r['ma_sinh_vien'], 'Bạn có chắc chắn muốn xóa sinh viên "' . $r['ho_va_ten'] . '" (' . $r['ma_sinh_vien'] . ') khỏi danh sách? Tài khoản đăng nhập của sinh viên này cũng sẽ bị khóa.') ?>
                         </td>
                     </tr>
                 <?php } ?>
@@ -380,7 +413,7 @@ if ($act === 'ds') {
     dau_muc($la_them ? 'Thêm sinh viên mới' : 'Sửa hồ sơ sinh viên', 'Các trường có dấu (*) là bắt buộc.',
         '<a href="sinh_vien.php" class="btn btn-vien">' . icon('back', 18) . ' Quay lại</a>');
     ?>
-    <form method="post" novalidate>
+    <form method="post" novalidate<?= $la_them ? ' data-mssv="' . e(json_encode($mssv_ke_tiep, JSON_FORCE_OBJECT)) . '"' : '' ?>>
         <?= csrf_input() ?>
         <input type="hidden" name="hanh_dong" value="<?= $la_them ? 'them' : 'sua' ?>">
         <datalist id="dsDanToc"><option value="Kinh"><option value="Khmer"><option value="Hoa"><option value="Chăm"><option value="Tày"><option value="Mường"><option value="Nùng"></datalist>
@@ -397,8 +430,12 @@ if ($act === 'ds') {
         <section class="the">
             <div class="the-dau"><?= icon('user', 19) ?><h3>Thông tin cá nhân</h3></div>
             <div class="the-than luoi-form">
-                <?= o_nhap('ma_sinh_vien', 'Mã số sinh viên (MSSV)', $f['ma_sinh_vien'], $loi, ['bat_buoc' => true, 'maxlength' => 15, 'readonly' => !$la_them,
-                    'placeholder' => 'VD: HTTT2411001', 'goi_y' => 'MSSV không thể thay đổi sau khi tạo.', 'them' => 'data-viet-hoa']) ?>
+                <?php $mssv_hien = $la_them ? (string)($mssv_ke_tiep[$f['ma_lop']] ?? '') : $f['ma_sinh_vien']; ?>
+                <?= o_nhap('ma_sinh_vien', 'Mã số sinh viên (MSSV)', $mssv_hien, $loi, ['maxlength' => 15, 'readonly' => true,
+                    'placeholder' => $la_them ? 'Tự động tạo khi chọn lớp sinh hoạt' : '',
+                    'goi_y' => $la_them
+                        ? 'MSSV tự sinh = mã lớp + 3 số thứ tự tăng dần. Hãy chọn lớp ở mục "Thông tin học vụ" bên dưới; MSSV chính thức được cấp khi lưu.'
+                        : 'MSSV không thể thay đổi sau khi tạo.']) ?>
                 <?= o_nhap('ho_va_ten', 'Họ và tên', $f['ho_va_ten'], $loi, ['bat_buoc' => true, 'maxlength' => 100, 'placeholder' => 'VD: Nguyễn Văn An']) ?>
                 <?= o_nhap('ngay_sinh', 'Ngày sinh', $f['ngay_sinh'], $loi, ['type' => 'date', 'bat_buoc' => true, 'them' => 'max="' . date('Y-m-d') . '"']) ?>
                 <?= o_chon('gioi_tinh', 'Giới tính', $f['gioi_tinh'], ['Nam' => 'Nam', 'Nữ' => 'Nữ'], $loi, ['bat_buoc' => true]) ?>

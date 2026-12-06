@@ -18,11 +18,13 @@ function bat_dau_trang(string $tieu_de, string $goc, string $muc, array $nd): vo
         ['lop', 'Lớp', 'grid', 'admin/lop.php'],
         'Người học',
         ['sinh_vien', 'Sinh viên', 'users', 'admin/sinh_vien.php'],
+        ['phe_duyet', 'Phê duyệt chỉnh sửa', 'edit', 'admin/phe_duyet_chinh_sua.php'],
         'Hệ thống',
         ['tai_khoan', 'Tài khoản', 'key', 'admin/tai_khoan.php'],
     ] : [
         'Cổng thông tin',
         ['ho_so', 'Hồ sơ cá nhân', 'user', 'sinh_vien/ho_so.php'],
+        ['yeu_cau_sua', 'Yêu cầu chỉnh sửa', 'edit', 'sinh_vien/yeu_cau_chinh_sua.php'],
     ];
     ?>
 <!DOCTYPE html>

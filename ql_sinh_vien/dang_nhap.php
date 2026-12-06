@@ -93,9 +93,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <div class="dn-gach"></div>
             <p class="dn-ten-he-thong">Hệ thống quản lý thông tin sinh viên</p>
             <ul class="dn-tinh-nang">
-                <li><?= icon('cap', 20) ?><span></span></li>
-                <li><?= icon('users', 20) ?><span></span></li>
-                <li><?= icon('shield', 20) ?><span></span></li>
             </ul>
         </div>
         <small class="dn-ban-quyen">© <?= date('Y') ?>CTUT</small>
@@ -104,7 +101,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <section class="dn-form">
         <div class="dn-the">
             <h2>Đăng nhập hệ thống</h2>
-            <p class="phu">Chọn đối tượng sử dụng và nhập tài khoản đã được cấp.</p>
+            <p class="phu">.</p>
 
             <?php hien_thong_bao(); ?>
             <?php if ($loi !== '') { ?>

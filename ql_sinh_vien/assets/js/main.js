@@ -121,4 +121,18 @@
             if (o && !o.value && chonSv.value) { o.value = chonSv.value; }
         });
     }
+
+    /* 8. Form thêm sinh viên: MSSV tự sinh theo lớp sinh hoạt (giá trị dự kiến do máy chủ cấp sẵn trong data-mssv) */
+    var formSv = $('form[data-mssv]');
+    if (formSv) {
+        var dsMssv = {};
+        try { dsMssv = JSON.parse(formSv.getAttribute('data-mssv')) || {}; } catch (err) { /* bỏ qua */ }
+        var chonLop = $('#f_ma_lop', formSv);
+        var oMssv = $('#f_ma_sinh_vien', formSv);
+        if (chonLop && oMssv) {
+            var capNhatMssv = function () { oMssv.value = dsMssv[chonLop.value] || ''; };
+            chonLop.addEventListener('change', capNhatMssv);
+            capNhatMssv();
+        }
+    }
 })();

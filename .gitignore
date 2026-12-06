@@ -1,0 +1,17 @@
+﻿ql_sinh_vien_backup/
+ql_sinh_vien.zip
+
+/.htaccess
+/HUONG_DAN_CHUC_NANG_PHE_DUYET.txt
+/admin/
+/assets/
+/config/
+/database/
+/includes/
+/sinh_vien/
+/dang_nhap.php
+/dang_xuat.php
+/index.php
+/ql_sinh_vien.sql
+
+/ql_sinh_vien/config/ket_noi.php

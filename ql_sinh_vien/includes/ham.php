@@ -174,7 +174,7 @@ function lay_ho_so(mysqli $conn, string $ma): ?array
          JOIN nganh n   ON n.ma_nganh = l.ma_nganh
          JOIN bo_mon bm ON bm.ma_bo_mon = n.ma_bo_mon
          JOIN khoa k    ON k.ma_khoa = bm.ma_khoa
-         WHERE sv.ma_sinh_vien = ?',
+         WHERE sv.ma_sinh_vien = ? AND sv.da_xoa = 0',
         's',
         [$ma]
     );
